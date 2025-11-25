@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QLD Tip Cost Calculator</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f8fafc}
+        .header{background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:white;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+        .header h1{font-size:28px;margin-bottom:6px}
+        .header p{font-size:15px;opacity:0.95}
+        .container{display:flex;height:calc(100vh - 96px)}
+        .sidebar{width:420px;padding:24px;overflow-y:auto;background:white;border-right:1px solid #e5e7eb}
+        .map-container{flex:1;position:relative}
+        #map{width:100%;height:100%}
+        .form-group{margin-bottom:20px}
+        label{display:block;font-weight:600;margin-bottom:8px;color:#1f2937;font-size:14px}
+        select,input{width:100%;padding:11px 14px;border:2px solid #e5e7eb;border-radius:8px;font-size:15px;transition:all 0.2s}
+        select:focus,input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.1)}
+        .btn{background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:white;padding:14px;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;width:100%;margin-top:10px;box-shadow:0 2px 6px rgba(37,99,235,0.3);transition:all 0.2s}
+        .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(37,99,235,0.4)}
+        .results{margin-top:30px;padding-top:24px;border-top:2px solid #e5e7eb}
+        .results h2{font-size:18px;color:#1f2937;margin-bottom:16px}
+        .result-card{background:#f9fafb;padding:18px;border-radius:10px;margin-bottom:14px;border-left:4px solid #2563eb;transition:all 0.2s;cursor:pointer}
+        .result-card:hover{background:#f3f4f6;transform:translateX(4px)}
+        .result-card h3{font-size:16px;color:#1f2937;margin-bottom:10px}
+        .result-card p{font-size:14px;color:#6b7280;margin:5px 0}
+        .price{font-size:22px;font-weight:700;color:#2563eb;margin-top:10px}
+        .distance{color:#059669;font-weight:600;font-size:14px}
+        @media (max-width:768px){.container{flex-direction:column}.sidebar{width:100%;height:55vh}.map-container{height:45vh}}
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚛 QLD Tip Cost Calculator</h1>
+        <p>Find the closest and cheapest tip for your earthmoving job</p>
+    </div>
+    <div class="container">
+        <div class="sidebar">
+            <div class="form-group">
+                <label>📍 Job Location</label>
+                <input type="text" id="jobLocation" placeholder="Enter suburb or address">
+            </div>
+            <div class="form-group">
+                <label>🏗️ Material Type</label>
+                <select id="materialType">
+                    <option value="">Select material...</option>
+                    <option value="Clean Fill">Clean Fill</option>
+                    <option value="C&D">C&D</option>
+                    <option value="Inert Fill">Inert Fill</option>
+                    <option value="Concrete CLEAN">Concrete CLEAN</option>
+                    <option value="Concrete DIRTY">Concrete DIRTY</option>
+                    <option value="Green Waste">Green Waste</option>
+                    <option value="TIMBER">Timber/Stumps/Logs</option>
+                    <option value="Unsuitable Fill">Unsuitable Fill</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>📦 Unit Type</label>
+                <select id="loadUnit">
+                    <option value="TON">Per Tonne</option>
+                    <option value="LOAD">Per Load</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>🔢 Quantity</label>
+                <input type="number" id="quantity" value="10" min="1" step="0.5">
+            </div>
+            <button class="btn" onclick="calc()">🔍 Find Best Tips</button>
+            <div id="results" class="results"></div>
+        </div>
+        <div class="map-container"><div id="map"></div></div>
+    </div>
+    <script>
+        const tips=[{"name": "BMI - BEMCOVE -WATSON RD", "address": "146 Watson Road, Acacia Ridge", "phone": "07 3272 0143", "open": "7:00am", "close": "4:15pm", "latitude": -27.5911136, "longitude": 153.0122075, "pricing": [{"material_type": "C&D", "price": 254.1, "unit": "per TON"}, {"material_type": "Unsuitable Fill", "price": 89.05, "unit": "per TON"}, {"material_type": "Concrete CLEAN", "price": 20.57, "unit": "per TON"}, {"material_type": "Concrete DIRTY", "price": 36.3, "unit": "per TON"}, {"material_type": "Green Waste", "price": 229.9, "unit": "per TON"}, {"material_type": "TIMBER STUMPS LOGS", "price": 423.5, "unit": "per TON"}]}, {"name": "BMI - REDBANK PLS - BOGSIDE  Last truck 4.45pm", "address": "Gypsum Drive (Off New Hill Dr), Redbank Plains", "phone": "07 3282 1267", "open": "7:00am", "close": "4:15pm", "latitude": -27.6286, "longitude": 152.8753, "pricing": [{"material_type": "Clean Fill", "price": 153.67, "unit": "per load"}]}, {"name": "BMI - LARAPINTA Last truck 4.15pm", "address": "545 Paradise Road, Larapinta", "phone": "0412 554 804", "open": "7:00am", "close": "4:15pm", "latitude": -27.6286916, "longitude": 153.0143418, "pricing": [{"material_type": "Clean Fill", "price": 214.17, "unit": "per load"}]}, {"name": "BMI - NUDGEE", "address": "538 Nudgee Road, Nudgee", "phone": "07 3268 2677", "open": "7:00am", "close": "4:15pm", "latitude": -27.3721918, "longitude": 153.0989972, "pricing": [{"material_type": "C&D", "price": 260.15, "unit": "per TON"}, {"material_type": "Clean Fill", "price": 73.69, "unit": "per TON"}, {"material_type": "Concrete CLEAN", "price": 81.07, "unit": "per TON"}]}, {"name": "BMI - PINE MTN", "address": "279 Pine Mountain Rd, Mount Gravatt East", "phone": "07 3219 4117", "open": "7:00am", "close": "4:15pm", "latitude": -27.5183689, "longitude": 153.087696, "pricing": [{"material_type": "Clean Fill", "price": 326.7, "unit": "per load"}]}, {"name": "BMI - STAPYLTON", "address": "144 Rossmanns Rd, Stapylton", "phone": "07 3801 8420", "open": "7:00am", "close": "4:15pm", "latitude": -27.8547, "longitude": 153.2891, "pricing": [{"material_type": "C&D ", "price": 238.37, "unit": "per TON"}, {"material_type": "Clean Fill  ", "price": 58.08, "unit": "per TON"}, {"material_type": "Inert Fill  ", "price": 89.06, "unit": "per TON"}, {"material_type": "Green Waste", "price": 217.8, "unit": "per TON"}, {"material_type": "Concrete CLEAN", "price": 33.88, "unit": "per TON"}, {"material_type": "Concrete DIRTY", "price": 82.28, "unit": "per TON"}, {"material_type": "TIMBER STUMPS LOGS", "price": 223.85, "unit": "per TON"}]}, {"name": "ESG BEEWAH", "address": "1286 Steve Irwin Way, Beewah", "phone": "0421 974 807", "open": "7:00am", "close": "4:00pm", "latitude": -26.8333, "longitude": 152.9167, "pricing": [{"material_type": "Dry fill                                                                                                               ", "price": 12.1, "unit": "per m3"}, {"material_type": "Wet Fill  ", "price": 12.1, "unit": "per m3"}, {"material_type": "Grassy Fill  /  Rocky Fill", "price": 15.73, "unit": "per m3"}]}, {"name": "Bulk Granite Haulage - Caboolture", "address": "1 Old Toorbul Point Road", "phone": "07 5495-0200", "open": "7:00am", "close": "4:15pm", "latitude": -27.0533606, "longitude": 152.9800714, "pricing": [{"material_type": "Clean Fill", "price": 242.0, "unit": "per Load"}, {"material_type": "Green Waste", "price": 42.35, "unit": "per m3"}]}, {"name": "TERRECO  Closes 4.30pm", "address": "Lot 176 Oyster Creek Road, Burleigh Waters", "phone": "1300634444", "open": "7:00am", "close": "4:15pm", "latitude": -27.4698, "longitude": 153.0251, "pricing": [{"material_type": "Clean Concrete (<600mm)", "price": 30.25, "unit": "per TON"}, {"material_type": "Dirty Concrete (>600mm)", "price": 60.5, "unit": "per TON"}]}, {"name": "Qld Recycling / Alex Fraser", "address": "1512 Nudgee Road, Nudgee", "phone": "07 3637 9000", "open": "7:00am", "close": "4:15pm", "latitude": -27.3721918, "longitude": 153.0989972, "pricing": [{"material_type": "Concrete CLEAN", "price": 12.1, "unit": "per m3"}, {"material_type": "Concrete DIRTY", "price": 24.2, "unit": "per m3"}]}, {"name": "Moreton Bay Recycling", "address": "179 Boundary Road, Narangba", "phone": "07 3293 4949", "open": "7:00am", "close": "4:15pm", "latitude": -27.211919, "longitude": 152.9870188, "pricing": [{"material_type": "Concrete CLEAN", "price": 33.88, "unit": "per TON"}, {"material_type": "Clean Soil Fill", "price": 27.83, "unit": "per TON"}]}, {"name": "RINO BRYNE RESOURCE GROUP", "address": "45 Eagle Farm Road, Pinkenba", "phone": "07 3260 2100", "open": "7:00am", "close": "4:15pm", "latitude": -27.4240887, "longitude": 153.1185037, "pricing": [{"material_type": "Clean Fill", "price": 12.1, "unit": "per TON"}, {"material_type": "Green Waste", "price": 363.0, "unit": "per TON"}, {"material_type": "Clean Fill", "price": 12.1, "unit": "per TON"}, {"material_type": "Green Waste", "price": 363.0, "unit": "per TON "}, {"material_type": "Clean concrete", "price": 12.1, "unit": "per TON"}, {"material_type": "Dirty concrete", "price": 19.36, "unit": "per TON"}, {"material_type": "C&D     ", "price": 326.7, "unit": "per TON"}, {"material_type": "Unsuitable Fill", "price": 78.65, "unit": "PER TON"}]}, {"name": "Wholesale Sands & Recycling", "address": "995 Pimpama-Jacobs Well Road 124 Behms Road, Jacobs Well", "phone": "0427030222", "open": "7:00am", "close": "4:15pm", "latitude": -27.5183, "longitude": 153.0877, "pricing": [{"material_type": "Clean fill", "price": 181.5, "unit": "per load"}, {"material_type": "SAND SOIL SILT", "price": 181.5, "unit": "per load"}, {"material_type": "CLAY", "price": 181.5, "unit": "per load"}, {"material_type": "ROCK GRAVEL", "price": 181.5, "unit": "per load"}, {"material_type": "Unsuitable Fill", "price": 181.5, "unit": "per load"}]}, {"name": "JGI Quarry - OXENFORD", "address": "34 Maudsland Road, Oxenford", "phone": "0427 304 022", "open": "7:00am", "close": "4:15pm", "latitude": -27.9062617, "longitude": 153.2921717, "pricing": [{"material_type": "Clean brick", "price": 29.04, "unit": "per tonne"}, {"material_type": "Dirty brick", "price": 36.3, "unit": "per tonne"}, {"material_type": "Clean fill", "price": 14.52, "unit": "per tonne"}, {"material_type": "Unsuitable Fill", "price": 58.08, "unit": "per tonne"}, {"material_type": "Green Waste", "price": 203.28, "unit": "per tonne "}, {"material_type": "Dirty Soils, Sand, Rock", "price": 14.52, "unit": "per tonne"}]}, {"name": "Barry's Recycling Waste", "address": "645-651 German Church Road, Redland Bay", "phone": "07 3829 3846", "open": "7:00am", "close": "4:15pm", "latitude": -27.6236501, "longitude": 153.2927529, "pricing": [{"material_type": "Clean Fill", "price": 38.72, "unit": "per tonne"}, {"material_type": "Unsuitable Fill", "price": 82.28, "unit": "per tonne"}, {"material_type": "Green Waste", "price": 157.3, "unit": "per tonne"}, {"material_type": "Stumps & Logs", "price": 187.55, "unit": "per tonne"}, {"material_type": "Clean Concrete", "price": 29.04, "unit": "per tonne"}, {"material_type": "Dirty Concrete", "price": 67.76, "unit": "per tonne"}, {"material_type": "C&D with 50% recyclables", "price": 290.4, "unit": "per tonne"}, {"material_type": "C&D with LESS than 50% recyclables", "price": 484.0, "unit": "per tonne"}]}, {"name": "Jackos KURWONGBAH", "address": "137 Theodore Road, Kurwongbah", "phone": "0488 222 682", "open": "7:00am", "close": "4:15pm", "latitude": -27.2125319, "longitude": 152.902848, "pricing": [{"material_type": "Clean fill", "price": 165.0, "unit": "per load"}, {"material_type": "Mixed", "price": 275.0, "unit": "per load"}, {"material_type": "Green Waste", "price": 605.0, "unit": "per load"}, {"material_type": "C&D ", "price": 895.0, "unit": "per load"}]}, {"name": "Marlyn Compost", "address": "148 Skopps Road, Norwell", "phone": "07 5546 2289", "open": "7:00am", "close": "4:15pm", "latitude": -27.7782342, "longitude": 153.3285615, "pricing": [{"material_type": "Green Waste", "price": 84.7, "unit": "per tonne"}, {"material_type": "Stumps / green waste & soil mixed", "price": 84.7, "unit": "per tonne"}, {"material_type": "Grassy Soil (Price dependant on quality of product)", "price": 12.1, "unit": "per tonne"}, {"material_type": "Concrete brick", "price": 18.15, "unit": "per tonne"}]}, {"name": "Timms Haulge", "address": "Scouts Crossing Road Brendale", "phone": "1300 846 674", "open": "7:00am", "close": "4:15pm", "latitude": -27.3279384, "longitude": 152.9866291, "pricing": [{"material_type": "Unsuitable Fill", "price": 24.2, "unit": "per TON"}]}, {"name": "Rowcon ", "address": "108 Fred Chaplin Cct, Corbould Park", "phone": "07 5471 0737 ", "open": "7:00am", "close": "4:15pm", "latitude": -26.7951925, "longitude": 153.058688, "pricing": [{"material_type": "Clean fill ", "price": 15.125, "unit": "per tonne"}, {"material_type": "Clean concrete ", "price": 8.25, "unit": "per tonne"}, {"material_type": "Dirty concrete ", "price": 15.4, "unit": "per tonne"}]}, {"name": "BROWNS PLAINS", "address": "41 Recycle Wy, Heritage Park", "phone": "07 3412 3412", "open": "7:00am", "close": "4:15pm", "latitude": -27.6745443, "longitude": 153.0675746, "pricing": [{"material_type": "Commerical greenwaste ", "price": 123.42, "unit": "per tonne "}, {"material_type": "Commerical waste", "price": 238.37, "unit": "per tonne "}]}];
+        let map=L.map('map').setView([-27.4698,153.0251],10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+        let jobMarker=null;
+        tips.forEach(t=>{if(t.latitude&&t.longitude)L.marker([t.latitude,t.longitude]).bindPopup('<b>'+t.name+'</b><br>'+t.address+'<br>📞 '+t.phone+'<br>🕐 '+t.open+' - '+t.close).addTo(map)});
+        function dist(lat1,lon1,lat2,lon2){const R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180,a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))}
+        async function calc(){
+            const loc=document.getElementById('jobLocation').value,mat=document.getElementById('materialType').value,qty=parseFloat(document.getElementById('quantity').value),unit=document.getElementById('loadUnit').value;
+            if(!loc||!mat||!qty){alert('Fill all fields');return}
+            const r=await fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(loc+', Queensland, Australia')+'&format=json&limit=1');
+            const d=await r.json();
+            if(d.length===0){alert('Location not found');return}
+            const jLat=parseFloat(d[0].lat),jLon=parseFloat(d[0].lon);
+            if(jobMarker)map.removeLayer(jobMarker);
+            jobMarker=L.marker([jLat,jLon],{icon:L.icon({iconUrl:'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',shadowUrl:'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',iconSize:[25,41],iconAnchor:[12,41]})}).bindPopup('<b>Your Job</b>').addTo(map).openPopup();
+            map.setView([jLat,jLon],11);
+            const res=[];
+            tips.forEach(t=>{if(!t.latitude||!t.longitude)return;const distance=dist(jLat,jLon,t.latitude,t.longitude);t.pricing.forEach(p=>{if(p.material_type.toLowerCase().includes(mat.toLowerCase())||mat.toLowerCase().includes(p.material_type.toLowerCase())){let cost=p.price;if(p.unit.toUpperCase().includes(unit))cost*=qty;res.push({tip:t,pricing:p,distance,totalCost:cost})}})});
+            res.sort((a,b)=>a.totalCost-b.totalCost);
+            const resDiv=document.getElementById('results');
+            if(res.length===0){resDiv.innerHTML='<p style="color:#ef4444">No tips found</p>';return}
+            resDiv.innerHTML='<h2>Best Options:</h2>';
+            res.slice(0,8).forEach((x,i)=>{resDiv.innerHTML+='<div class="result-card" onclick="map.setView(['+x.tip.latitude+','+x.tip.longitude+'],13)"><h3>'+(i===0?'🏆 ':i+1+'. ')+x.tip.name+'</h3><p>'+x.tip.address+'</p><p>📞 '+x.tip.phone+'</p><p>🕐 '+x.tip.open+' - '+x.tip.close+'</p><p class="distance">📍 '+x.distance.toFixed(1)+' km</p><p>'+x.pricing.material_type+' - $'+x.pricing.price.toFixed(2)+' '+x.pricing.unit+'</p><div class="price">$'+x.totalCost.toFixed(2)+'</div></div>'})
+        }
+    </script>
+</body>
+</html>
